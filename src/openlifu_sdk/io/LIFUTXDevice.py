@@ -206,12 +206,14 @@ PRESET_BLOB_MAGIC = b"OWPR"
 PRESET_BLOB_VERSION = 2
 PRESET_ID_MAX = 64
 # Presets live in fixed 4 KB flash slots, pages 96-125 (memory_map.h /
-# presets.h in the firmware): each a PRS1 header (LIFUPresetPackage, 320
-# bytes), then one blob. The device reports its own figures
-# (get_preset_capacity); these are what today's firmware has, for code that
-# runs with no device.
+# presets.h in the firmware: PRESET_SLOT_COUNT 15u): each a PRS1 header
+# (LIFUPresetPackage, 320 bytes), then one blob. The device reports its own
+# figures (get_preset_capacity); these are what today's firmware has, for
+# code that runs with no device. They mirror LIFUPresetPackage's
+# TX_PRESET_SLOT_SIZE, TX_PRESET_SLOTS and PRESET_BODY_OFFSET
+# (unit-test/test_tx_preset_slots.py keeps them equal).
 PRESET_SLOT_SIZE = 4096
-PRESET_SLOTS = 10
+PRESET_SLOTS = 15
 PRESET_HEADER_LEN = 0x140
 PRESET_BLOB_MAX = PRESET_SLOT_SIZE - PRESET_HEADER_LEN
 # Blob bytes per OW_PRESET_WRITE: well inside every hop's packet buffer.
