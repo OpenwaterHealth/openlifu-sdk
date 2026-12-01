@@ -47,6 +47,16 @@ def _preset(tmp_path, name="k", blob=b"OWPR" + bytes(range(256)) * 13):
 
 def test_slots_are_fixed_4k_from_page_96():
     assert (BASE, pp.TX_PRESET_SLOT_SIZE, pp.TX_PRESET_SLOTS) == (0x08030000, 0x1000, 15)
+
+
+def test_tx_device_slot_figures_match_the_package():
+    """LIFUTXDevice keeps its own copy of the slot layout (no import of the
+    package at module load); it must not drift from LIFUPresetPackage."""
+    from openlifu_sdk.io import LIFUTXDevice as txd
+
+    assert txd.PRESET_SLOTS == pp.TX_PRESET_SLOTS
+    assert txd.PRESET_SLOT_SIZE == pp.TX_PRESET_SLOT_SIZE
+    assert txd.PRESET_HEADER_LEN == pp.PRESET_BODY_OFFSET
     assert pp.tx_preset_slot_address(0) == 0x08030000
     assert pp.tx_preset_slot_address(14) == 0x0803E000
     assert END == 0x0803F000                      # the anti-rollback page
