@@ -61,7 +61,7 @@ def _find_bundled_libusb_dll() -> str | None:
     1. Installed-package location: ``<openlifu_sdk>/libusb/win64/libusb-1.0.dll``
        (included via setuptools ``package_data`` / ``MANIFEST.in`` entries).
     2. Repository / editable-install location: walks up from this file's
-       directory looking for ``libusb-1.0.29/VS2022/{MS64|MS32}/dll/libusb-1.0.dll``.
+       directory looking for ``libusb-1.0.30/VS2022/{MS64|MS32}/dll/libusb-1.0.dll``.
     """
     if sys.platform != "win32":
         return None
@@ -77,7 +77,7 @@ def _find_bundled_libusb_dll() -> str | None:
     ms_dir = "MS64" if arch_dir == "win64" else "MS32"
     for parent in Path(__file__).parents:
         dev_candidate = (
-            parent / "libusb-1.0.29" / "VS2022" / ms_dir / "dll" / "libusb-1.0.dll"
+            parent / "libusb-1.0.30" / "VS2022" / ms_dir / "dll" / "libusb-1.0.dll"
         )
         if dev_candidate.is_file():
             return str(dev_candidate)

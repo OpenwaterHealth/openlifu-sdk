@@ -371,7 +371,7 @@
       "type": "library",
       "group": "org.libusb",
       "name": "libusb-1.0 (Windows DLLs)",
-      "version": "1.0.29",
+      "version": "1.0.30",
       "supplier": {
         "name": "libusb project"
       },
@@ -383,11 +383,29 @@
           }
         }
       ],
-      "purl": "pkg:github/libusb/libusb@v1.0.29",
+      "purl": "pkg:github/libusb/libusb@v1.0.30",
       "properties": [
         {
           "name": "openwater:evidence",
-          "value": "DLL Windows version resource: FileVersion 1.0.29.11953 (both win64 and win32); LegalCopyright: GNU LGPL v2.1 or later"
+          "value": "DLL Windows version resource: FileVersion 1.0.30.12037 (both win64 and win32); LegalCopyright: GNU LGPL v2.1 or later"
+        },
+        {
+          "name": "openwater:source",
+          "value": "libusb-1.0.30.7z from https://github.com/libusb/libusb/releases/tag/v1.0.30 (sha256 7fb1dfec805b97983763d7d0ae244320da12add1003d4249c96cc4d586398c79), GPG signature verified against release manager key C68187379B23DE9EFC46651E2C80FF56C6830A0E; VS2022 build (MS64, MS32)"
+        },
+        {
+          "name": "openwater:sha256:win32",
+          "value": "70814517e69447d228909d26b2d5677378c766e1fedbc64fafe1c8903a3575a2"
+        },
+        {
+          "name": "openwater:sha256:win64",
+          "value": "7cbf37e76dae9c840c7e8dbf7348ee8897dcc86c8ba45e46ada60b89411569f7"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7cbf37e76dae9c840c7e8dbf7348ee8897dcc86c8ba45e46ada60b89411569f7"
         }
       ]
     }
