@@ -316,7 +316,47 @@ def test_a_field_unit_that_cannot_name_its_key_is_updated(release, keys):
     plan = ru.ReleaseUpdate(release, hv, tx).plan()
     assert not plan.refusals
     assert [s.action for s in plan.firmware] == ["firmware"] * 3
-    assert all("1.0.x bootloader is replaced" in s.detail for s in plan.firmware)
+    assert all("older bootloader is replaced" in s.detail for s in plan.firmware)
+
+
+@pytest.mark.parametrize("tx_version, hv_version", [
+    ("2.1.0-rc.1", "1.3.0-rc.1"),
+    ("2.1.0-rc.2", "1.3.0-rc.2"),
+    ("v2.1.0-rc2", "v1.3.0-rc2"),
+])
+def test_a_release_candidate_from_before_the_signature_check_is_updated(
+        release, keys, tx_version, hv_version):
+    """The signature check came in transmitter 2.1.0-rc.3 / console
+    1.3.0-rc.3: the earlier candidates of those versions are field units
+    too (customer report, 2026-12-02: refused as 'cannot tell which key')."""
+    hv, tx = _from_before_the_signature_check(*unit(keys, release), tx_version=tx_version,
+                                              hv_version=hv_version)
+    plan = ru.ReleaseUpdate(release, hv, tx).plan()
+    assert not plan.refusals
+    assert [s.action for s in plan.firmware] == ["firmware"] * 3
+
+
+@pytest.mark.parametrize("tx_version, hv_version", [
+    ("2.1.0-rc.3", "1.3.0-rc.3"),
+    ("unknown", "unknown"),
+])
+def test_a_version_that_should_name_its_key_or_does_not_parse_is_refused(
+        release, keys, tx_version, hv_version):
+    hv, tx = _from_before_the_signature_check(*unit(keys, release), tx_version=tx_version,
+                                              hv_version=hv_version)
+    plan = ru.ReleaseUpdate(release, hv, tx).plan()
+    assert len([s for s in plan.refusals if s.board]) == 3
+    assert all("cannot tell which key" in s.detail for s in plan.refusals)
+
+
+@pytest.mark.parametrize("version, legacy", [
+    ("2.0.8", True), ("2.0.8-3-gabc", True), ("2.1.0-rc.2", True),
+    ("2.1.0-rc.3", False), ("2.1.0", False), ("2.1.0-5-gabc", False), ("2.2.0-rc.1", False),
+])
+def test_transmitter_legacy_cut(version, legacy):
+    board = ru.Board(name="transmitter master", board="transmitter", module=0,
+                     version=version, domain="error", header=None, bootloader=None)
+    assert ru.is_legacy(board) is legacy
 
 
 def test_an_fda_field_build_is_refused_before_dfu(release, keys):
