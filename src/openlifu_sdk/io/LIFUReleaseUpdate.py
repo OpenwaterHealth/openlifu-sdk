@@ -147,10 +147,14 @@ ACTION_CLEAR_SLOT = "clear-slot"
 ACTION_WRITE_PRESETS_DFU = "write-presets-dfu"
 ACTION_REFUSE = "refuse"
 #: Firmware below these versions predates the signature-check command, so
-#: firmware_domain() answers with an error. It runs a 1.0.x bootloader, which
-#: was only ever built with the research keys (the clinical domain starts at
-#: bootloader 1.1.0), and the release update replaces that bootloader first.
-LEGACY_BELOW = {"console": (1, 3, 0), "transmitter": (2, 1, 0)}
+#: firmware_domain() answers with an error: the command came in console
+#: 1.3.0-rc.3 and transmitter 2.1.0-rc.3, so the earlier release candidates
+#: of those versions are legacy too. Such a unit is research by construction
+#: (clinical units only ever shipped with the signature check), and the
+#: release update replaces its bootloader first; that bootloader still checks
+#: every image, so a wrong guess is refused in DFU. Keys as
+#: :func:`_version_key` gives them.
+LEGACY_BELOW = {"console": (1, 3, 0, 3), "transmitter": (2, 1, 0, 3)}
 #: How long an application may take to answer again after its update (a
 #: bootloader replacement included; the VM may re-attach USB).
 APP_RETURN_TIMEOUT_S = 120.0
@@ -517,6 +521,20 @@ def _version_tuple(text: str) -> tuple[int, int, int] | None:
     return (int(m[1]), int(m[2]), int(m[3])) if m else None
 
 
+#: Sorts a release after every one of its release candidates.
+_RELEASE = float("inf")
+
+
+def _version_key(text: str) -> tuple[int, int, int, float] | None:
+    """*text* as ``(major, minor, patch, rc)`` for ordering: ``2.1.0-rc.2``
+    -> ``(2, 1, 0, 2)``; a release, or a git-describe build past it
+    (``2.0.8-3-gabc``), has ``rc`` = infinity. None if it does not parse."""
+    m = re.match(r"v?(\d+)\.(\d+)\.(\d+)(?:-rc\.?(\d+))?", text.strip(), re.IGNORECASE)
+    if not m:
+        return None
+    return (int(m[1]), int(m[2]), int(m[3]), int(m[4]) if m[4] else _RELEASE)
+
+
 def installed_fw_version(board: Board) -> int | None:
     """The board's FwVersion: from its signed header, or from the version it
     reports (a field unit from before the signature check)."""
@@ -528,8 +546,9 @@ def installed_fw_version(board: Board) -> int | None:
 
 def is_legacy(board: Board) -> bool:
     """True for firmware from before the signature check (see
-    :data:`LEGACY_BELOW`): it cannot say which key signed it."""
-    version = _version_tuple(board.version)
+    :data:`LEGACY_BELOW`): it cannot say which key signed it. A version
+    that does not parse is not legacy, so its board is refused."""
+    version = _version_key(board.version)
     return (board.domain == "error" and version is not None
             and version < LEGACY_BELOW[board.board])
 
@@ -549,7 +568,7 @@ def _legacy_step(board: Board, image: SignedImage, domain: str,
                         "nothing will be written", board)
         return convert_step(board, image, bootloader)
     return Step(board.name, "firmware", f"{board.version} (research, from before the signature "
-                f"check) -> {image.version} ({image.build}); its 1.0.x bootloader is replaced "
+                f"check) -> {image.version} ({image.build}); an older bootloader is replaced "
                 "first in DFU", board)
 
 
