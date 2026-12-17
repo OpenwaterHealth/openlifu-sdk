@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import struct
 import sys
 import time
@@ -192,6 +193,13 @@ class TestTxDeviceUnit(unittest.TestCase):
         self.uart.send_packet.return_value = _make_packet(struct.pack("<f", expected))
         result = self.tx.get_temperature()
         self.assertAlmostEqual(result, expected, places=1)
+
+    def test_15b_get_temperature_stale_is_nan(self):
+        """A NaN reply (no fresh reading, transmitter-fw#24) is returned
+        as NaN, not raised or replaced, so the host sees no valid
+        reading (SR-012)."""
+        self.uart.send_packet.return_value = _make_packet(struct.pack("<f", float("nan")))
+        self.assertTrue(math.isnan(self.tx.get_temperature()))
 
     def test_16_get_temperature_disconnected(self):
         """get_temperature() raises LIFUNotConnectedError when not connected."""
