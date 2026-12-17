@@ -348,6 +348,13 @@ class TxDevice(OWComponent):
     def get_temperature(self, module:int=0) -> float:
         """Retrieve the core temperature reading from the TX device.
 
+        Returns:
+            The reading in deg C, or NaN when the module has no fresh
+            valid reading (transmitter-fw#24: none yet, or none for
+            3 s). Callers must treat NaN as no valid reading (SR-012).
+            Firmware before that change returns 0.0 before the first
+            reading and the last valid value after the sensor stops.
+
         Raises:
             LIFUNotConnectedError, LIFUCommunicationError, LIFUDeviceError,
             LIFUProtocolError: If the payload length is invalid.
