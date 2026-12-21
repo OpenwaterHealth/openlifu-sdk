@@ -136,3 +136,44 @@ def test_truncated_package_is_refused(tmp_path, body):
     data = pp.build_preset_package(body, diathermy_sha=SHA, context="clinical", keys=_keys(tmp_path))
     with pytest.raises(LIFUCrypto.LIFUCryptoError, match="truncated"):
         pp.parse_preset_package(data[:-1])
+
+
+@pytest.mark.parametrize("context", ["clinical", "research"])
+def test_an_unsigned_package_keeps_its_commit_and_context(tmp_path, body, context):
+    """keys=None: a zero signature, the same header otherwise. Research and
+    bare-metal firmware store it; it verifies with no key, so its domain is
+    UNKNOWN and the bootloader refuses it."""
+    from openlifu_sdk.io.component import FirmwareDomain
+
+    data = pp.build_preset_package(body, diathermy_sha=SHA, context=context, keys=None)
+    signed = pp.build_preset_package(body, diathermy_sha=SHA, context=context, keys=_keys(tmp_path))
+    sig = slice(LIFUCrypto.HEADER_AUTH_LEN, LIFUCrypto.HEADER_AUTH_LEN + LIFUCrypto.HEADER_SIGN_LEN)
+    assert data[sig] == bytes(LIFUCrypto.HEADER_SIGN_LEN)
+    assert data[:sig.start] == signed[:sig.start] and data[sig.stop:] == signed[sig.stop:]
+    pkg = pp.parse_preset_package(data)
+    assert (pkg.diathermy_sha, pkg.context, pkg.body) == (SHA, context, body)
+    assert pkg.body_ok
+    assert not pp.verify_preset_package(data, _keys(tmp_path, "other").public_key)
+    for board in ("console", "transmitter"):
+        assert pp.parse_preset_header(data).domain(board) == FirmwareDomain.UNKNOWN
+
+
+def test_an_unsigned_slot_image_keeps_its_commit_and_context():
+    blob = b"\x02" * 64
+    image = pp.tx_slot_image(blob, diathermy_sha=SHA, context="research")
+    assert image == pp.build_tx_preset(blob, diathermy_sha=SHA, context="research", keys=None)
+    header = pp.parse_preset_header(image)
+    assert (header.diathermy_sha, header.context) == (SHA, "research")
+    with pytest.raises(ValueError, match="Unknown preset context"):
+        pp.tx_slot_image(blob, diathermy_sha=SHA)  # a commit needs a context
+
+
+def test_the_cli_builds_an_unsigned_package(tmp_path, body, capsys):
+    (tmp_path / "body.bin").write_bytes(body)
+    out = tmp_path / "pkg.bin"
+    assert pp.main(["build", "--board", "console", "--body", str(tmp_path / "body.bin"),
+                    "--diathermy-sha", SHA, "--context", "research", "--unsigned",
+                    "--output", str(out)]) == 0
+    assert "Unsigned (zero signature)" in capsys.readouterr().out
+    assert out.read_bytes() == pp.build_preset_package(body, diathermy_sha=SHA,
+                                                       context="research", keys=None)
