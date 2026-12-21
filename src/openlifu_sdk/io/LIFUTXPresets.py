@@ -1045,12 +1045,12 @@ def preset_slots(machine_config: Dict, slot_size: int = PRESET_SLOT_SIZE) -> int
 
 
 def store_preset(txdevice, slot: int, machine_config: Dict, *, keys=None,
-                 diathermy_sha: str | None = None, context: str | None = None) -> Dict:
+                 preset_commit: str | None = None, context: str | None = None) -> Dict:
     """Write a compiled preset to a slot of a standard (non-FDA) image and
     prove it took.
 
     Uploads each module its own part, as a slot image (a PRS1 header, then the
-    blob: LIFUPresetPackage.tx_slot_image). Given *diathermy_sha* and
+    blob: LIFUPresetPackage.tx_slot_image). Given *preset_commit* and
     *context*, the header carries them and is signed with *keys*, or zero-
     signed without; given neither, it is a bare unsigned header. A standard
     image checks integrity, not the signature, so it stores any. Then reads
@@ -1071,7 +1071,7 @@ def store_preset(txdevice, slot: int, machine_config: Dict, *, keys=None,
     preset_slots(machine_config)
     for module in _device_modules(txdevice, machine_config):
         image = tx_slot_image(preset_blob(machine_config, module), keys=keys,
-                              diathermy_sha=diathermy_sha, context=context)
+                              preset_commit=preset_commit, context=context)
         txdevice.write_preset(slot, image, module)
     return verify_preset(txdevice, slot, machine_config)
 

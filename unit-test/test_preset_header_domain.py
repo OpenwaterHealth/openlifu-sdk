@@ -38,7 +38,7 @@ def _header_signed_by_trusted(monkeypatch, tmp_path, board, domain):
     monkeypatch.setattr(
         LIFUCrypto, "trusted_public_key",
         lambda b, d: key.public_key() if (b, d) == (board, domain) else real(b, d))
-    data = pp.build_preset_package(b"\x01" * 32, diathermy_sha=SHA, context="clinical",
+    data = pp.build_preset_package(b"\x01" * 32, preset_commit=SHA, context="clinical",
                                    keys=_keys_signing_with(tmp_path, key))
     return pp.parse_preset_header(data)
 

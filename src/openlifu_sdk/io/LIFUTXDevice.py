@@ -595,7 +595,7 @@ class TxDevice(OWComponent):
     def get_preset_info(self, slot: int, module: int = 0):
         """The PRS1 header of the preset in a slot (OW_PRESET_INFO), as a
         :class:`LIFUPresetPackage.PresetHeader`: the blob's size and hash, the
-        diathermy commit and context it came from, and its signature, which
+        preset commit and context it came from, and its signature, which
         ``header.signed_by(public_key)`` checks. None if the slot is empty.
 
         Every module keeps its own slots; *module* picks whose.

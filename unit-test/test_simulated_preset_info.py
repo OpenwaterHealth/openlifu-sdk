@@ -33,9 +33,9 @@ def test_tx_slot_i_holds_preset_i_on_every_module():
 
 def test_tx_set_every_slot_then_one():
     tx = _tx()
-    tx.set_preset_package(context="clinical", diathermy_sha=SHA, domain="clinical")
+    tx.set_preset_package(context="clinical", preset_commit=SHA, domain="clinical")
     info = tx.get_preset_info(0, module=1)
-    assert (info.context, info.diathermy_sha) == ("clinical", SHA)
+    assert (info.context, info.preset_commit) == ("clinical", SHA)
     assert info.domain("transmitter") is FirmwareDomain.CLINICAL
     tx.set_preset_package(domain=FirmwareDomain.UNKNOWN, slot=1, module=1)
     assert tx.get_preset_info(1, module=1).domain("transmitter") is FirmwareDomain.UNKNOWN
@@ -47,9 +47,9 @@ def test_tx_set_every_slot_then_one():
 
 def test_hv_reports_its_page_header():
     hv = SimulatedHVController()
-    hv.set_preset_package(context="clinical", diathermy_sha=SHA, domain="clinical")
+    hv.set_preset_package(context="clinical", preset_commit=SHA, domain="clinical")
     info = hv.get_preset_info()
-    assert (info.context, info.diathermy_sha) == ("clinical", SHA)
+    assert (info.context, info.preset_commit) == ("clinical", SHA)
     assert info.domain("console") is FirmwareDomain.CLINICAL
     assert info.domain("transmitter") is FirmwareDomain.UNKNOWN
     hv.configure_presets([])

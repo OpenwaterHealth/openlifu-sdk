@@ -11,7 +11,7 @@ one package:
              FwSize = PartialFwSize = body size,
              FwTag = PartialFwTag = SHA-256 of the body,
              InitVector zero,
-             Reserved = diathermy commit SHA (20 bytes) + context byte + 7 zeros,
+             Reserved = preset commit SHA (20 bytes) + context byte + 7 zeros,
            then the ECDSA P-256 signature of those 128 bytes (raw R||S), the
            image-state bytes (0xFF) and the fingerprint (0x00)
     0x140  body: the preset records (console: PRESET_HV_RECORD v2, back to back)
@@ -75,7 +75,7 @@ class PresetHeader:
     header: bytes          # the 320-byte PRS1 header
     body_size: int
     body_sha256: bytes     # FwTag
-    diathermy_sha: str     # 40 hex characters
+    preset_commit: str     # 40 hex characters
     context: str           # "clinical" / "research", or "unknown(<n>)"
 
     def signed_by(self, public_key) -> bool:
@@ -109,7 +109,7 @@ class PresetPackage:
 
     header: bytes          # the 320-byte PRS1 header
     body: bytes            # the preset records
-    diathermy_sha: str     # 40 hex characters
+    preset_commit: str     # 40 hex characters
     context: str           # "clinical" / "research", or "unknown(<n>)"
     body_sha256: bytes     # FwTag from the header
 
@@ -128,14 +128,14 @@ def console_preset_body(machine_configs: Iterable[dict]) -> bytes:
     return b"".join(console_preset_record(mc, version=2) for mc in machine_configs)
 
 
-def build_preset_package(body: bytes, *, diathermy_sha: str, context: str,
+def build_preset_package(body: bytes, *, preset_commit: str, context: str,
                          keys: SigningKeys | None,
                          page_size: int = CONSOLE_PRESET_SIZE) -> bytes:
     """Sign *body* (the preset records) into a preset package.
 
     Args:
         body: The preset records.
-        diathermy_sha: The diathermy application commit the presets come from
+        preset_commit: The commit the presets come from
             (40 hex characters).
         context: ``"clinical"`` or ``"research"``.
         keys: Keys holding the private key for the board and domain, or a
@@ -159,12 +159,12 @@ def build_preset_package(body: bytes, *, diathermy_sha: str, context: str,
         raise ValueError(f"Unknown preset context {context!r}; expected one of "
                          f"{sorted(PRESET_CONTEXTS)}")
     try:
-        sha = bytes.fromhex(diathermy_sha)
+        sha = bytes.fromhex(preset_commit)
     except ValueError:
         sha = b""
     if len(sha) != _SHA_LEN:
-        raise ValueError(f"diathermy_sha must be a 40-character commit SHA, "
-                         f"got {diathermy_sha!r}")
+        raise ValueError(f"preset_commit must be a 40-character commit SHA, "
+                         f"got {preset_commit!r}")
 
     tag = hashlib.sha256(body).digest()
     reserved = sha + bytes([PRESET_CONTEXTS[context]]) + bytes(28 - _SHA_LEN - 1)
@@ -176,11 +176,11 @@ def build_preset_package(body: bytes, *, diathermy_sha: str, context: str,
 
 
 def tx_slot_image(blob: bytes, *, keys: SigningKeys | None = None,
-                  diathermy_sha: str | None = None, context: str | None = None) -> bytes:
+                  preset_commit: str | None = None, context: str | None = None) -> bytes:
     """The image of one transmitter preset slot for *blob*: a PRS1 header,
     then the blob.
 
-    With *diathermy_sha* and *context* the header is :func:`build_tx_preset`'s:
+    With *preset_commit* and *context* the header is :func:`build_tx_preset`'s:
     signed with *keys* (what a released preset is, and what the bootloader
     takes), or with a zero signature if *keys* is ``None``. With neither, the
     header carries the blob's size and hash and a zero signature, context and
@@ -190,8 +190,8 @@ def tx_slot_image(blob: bytes, *, keys: SigningKeys | None = None,
     Raises:
         ValueError: The blob does not fit a slot.
     """
-    if keys is not None or diathermy_sha is not None or context is not None:
-        return build_tx_preset(blob, diathermy_sha=diathermy_sha, context=context, keys=keys)
+    if keys is not None or preset_commit is not None or context is not None:
+        return build_tx_preset(blob, preset_commit=preset_commit, context=context, keys=keys)
     if not blob:
         raise ValueError("A preset slot needs a blob")
     if PRESET_BODY_OFFSET + len(blob) > TX_PRESET_SLOT_SIZE:
@@ -204,7 +204,7 @@ def tx_slot_image(blob: bytes, *, keys: SigningKeys | None = None,
     return header + blob
 
 
-def build_tx_preset(blob: bytes, *, diathermy_sha: str, context: str,
+def build_tx_preset(blob: bytes, *, preset_commit: str, context: str,
                     keys: SigningKeys | None) -> bytes:
     """Sign one transmitter preset blob (``LIFUTXPresets.preset_blob``) into
     the image of one 4 KB preset slot: the PRS1 header, then the blob.
@@ -214,7 +214,7 @@ def build_tx_preset(blob: bytes, *, diathermy_sha: str, context: str,
         ValueError: The blob does not fit a slot, or a bad SHA or context.
         LIFUCryptoError: No private key.
     """
-    return build_preset_package(blob, diathermy_sha=diathermy_sha, context=context,
+    return build_preset_package(blob, preset_commit=preset_commit, context=context,
                                 keys=keys, page_size=TX_PRESET_SLOT_SIZE)
 
 
@@ -235,7 +235,7 @@ def parse_preset_header(data: bytes) -> PresetHeader:
         raise LIFUCryptoError("Malformed preset package header")
     ctx = reserved[_SHA_LEN]
     return PresetHeader(header=bytes(data[:PRESET_BODY_OFFSET]), body_size=size,
-                        body_sha256=tag, diathermy_sha=reserved[:_SHA_LEN].hex(),
+                        body_sha256=tag, preset_commit=reserved[:_SHA_LEN].hex(),
                         context=_CONTEXT_NAMES.get(ctx, f"unknown({ctx})"))
 
 
@@ -253,7 +253,7 @@ def parse_preset_package(data: bytes) -> PresetPackage:
     return PresetPackage(
         header=hdr.header,
         body=bytes(data[PRESET_BODY_OFFSET:PRESET_BODY_OFFSET + hdr.body_size]),
-        diathermy_sha=hdr.diathermy_sha,
+        preset_commit=hdr.preset_commit,
         context=hdr.context,
         body_sha256=hdr.body_sha256,
     )
@@ -285,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
     """Build or verify a signed preset package:
 
         python -m openlifu_sdk.io.LIFUPresetPackage build --board console|transmitter
-            --body BODY.bin --diathermy-sha SHA --context clinical|research
+            --body BODY.bin --preset-commit SHA --context clinical|research
             (--keys DIR | --kms-key VERSION | --unsigned) --output PACKAGE.bin
         python -m openlifu_sdk.io.LIFUPresetPackage verify PACKAGE.bin --public-key PEM
 
@@ -301,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
     p_build = sub.add_parser("build", help="Sign a preset body into a package")
     p_build.add_argument("--board", required=True, choices=("console", "transmitter"))
     p_build.add_argument("--body", required=True, help="The preset records or blob (.bin)")
-    p_build.add_argument("--diathermy-sha", required=True, help="Diathermy commit (40 hex)")
+    p_build.add_argument("--preset-commit", required=True, help="The commit the presets come from (40 hex)")
     p_build.add_argument("--context", required=True, choices=sorted(PRESET_CONTEXTS))
     signer_group = p_build.add_mutually_exclusive_group(required=True)
     signer_group.add_argument("--keys", help="Keys directory (ecdsa_private.pem)")
@@ -323,11 +323,11 @@ def main(argv: list[str] | None = None) -> int:
                       else LIFUCrypto.SigningKeys.from_directory(args.keys))
             body = Path(args.body).read_bytes()
             page = TX_PRESET_SLOT_SIZE if args.board == "transmitter" else CONSOLE_PRESET_SIZE
-            data = build_preset_package(body, diathermy_sha=args.diathermy_sha,
+            data = build_preset_package(body, preset_commit=args.preset_commit,
                                         context=args.context, keys=signer, page_size=page)
             Path(args.output).write_bytes(data)
             print(f"Preset package written: {args.output} ({len(data)} bytes, "
-                  f"{args.board}, context {args.context}, diathermy {args.diathermy_sha})")
+                  f"{args.board}, context {args.context}, commit {args.preset_commit})")
             print("Unsigned (zero signature)" if signer is None else
                   f"Signer key: sha256:{LIFUCrypto.public_key_fingerprint(signer.public_key)}")
             return 0
@@ -335,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
             data = f.read()
         ok = verify_preset_package(data, args.public_key)
         pkg = parse_preset_package(data)
-        print(f"Context {pkg.context}, diathermy {pkg.diathermy_sha}, body {len(pkg.body)} bytes: "
+        print(f"Context {pkg.context}, commit {pkg.preset_commit}, body {len(pkg.body)} bytes: "
               f"{'VERIFIED' if ok else 'NOT VERIFIED'}")
         return 0 if ok else 1
     except (LIFUCryptoError, ValueError, OSError) as e:

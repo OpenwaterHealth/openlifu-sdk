@@ -142,18 +142,18 @@ class SimulatedPresetHeader(PresetHeader):
 
 class _SimulatedPresetPackages:
     """What each simulated preset slot's package header says: who signed it,
-    its context and the diathermy commit. One setting for every slot, plus
+    its context and the preset commit. One setting for every slot, plus
     per-(slot, module) overrides, so tests can make one slot differ."""
 
     def __init__(self, board: str):
         self.board = board
-        self._default = {"context": "research", "diathermy_sha": "0" * 40,
+        self._default = {"context": "research", "preset_commit": "0" * 40,
                          "domain": FirmwareDomain.RESEARCH}
         self._overrides: dict[tuple[int, int], dict] = {}
 
-    def set(self, *, context=None, diathermy_sha=None, domain=None,
+    def set(self, *, context=None, preset_commit=None, domain=None,
             slot: int | None = None, module: int | None = None) -> None:
-        fields = {k: v for k, v in (("context", context), ("diathermy_sha", diathermy_sha),
+        fields = {k: v for k, v in (("context", context), ("preset_commit", preset_commit),
                                     ("domain", None if domain is None else FirmwareDomain(domain)))
                   if v is not None}
         if slot is None and module is None:
@@ -168,7 +168,7 @@ class _SimulatedPresetPackages:
         stand_in = hashlib.sha256(f"{self.board}:{preset_id}:{slot}:{module}".encode()).digest()
         return SimulatedPresetHeader(
             header=bytes(PRESET_BODY_OFFSET), body_size=1, body_sha256=stand_in,
-            diathermy_sha=info["diathermy_sha"], context=info["context"],
+            preset_commit=info["preset_commit"], context=info["context"],
             board=self.board, sim_domain=info["domain"],
         )
 
@@ -657,16 +657,16 @@ class SimulatedTxDevice:
         return self._preset_packages.header(slot, module, self._preset_flash[slot][0]["id"])
 
     def set_preset_package(self, *, context: str | None = None,
-                           diathermy_sha: str | None = None,
+                           preset_commit: str | None = None,
                            domain: FirmwareDomain | str | None = None,
                            slot: int | None = None, module: int | None = None) -> None:
         """Set what the preset package headers report (:meth:`get_preset_info`):
-        its context, diathermy commit and the domain whose key signed it.
+        its context, preset commit and the domain whose key signed it.
         Without *slot* / *module* for every slot (clearing per-slot
         settings); with either, for that slot on that module only (0 when
         not given). Fields left None keep their value. Defaults: research,
         an all-zero commit, research-signed."""
-        self._preset_packages.set(context=context, diathermy_sha=diathermy_sha,
+        self._preset_packages.set(context=context, preset_commit=preset_commit,
                                   domain=domain, slot=slot, module=module)
 
     def get_hardware_id(self, module: int = 0, raw_hex: bool = False,
@@ -1227,11 +1227,11 @@ class SimulatedHVController:
         return self._preset_packages.header(0, 0, str(self._presets[0].get("id", "")))
 
     def set_preset_package(self, *, context: str | None = None,
-                           diathermy_sha: str | None = None,
+                           preset_commit: str | None = None,
                            domain: FirmwareDomain | str | None = None) -> None:
         """Set what the preset page's package header reports. See
         :meth:`SimulatedTxDevice.set_preset_package`."""
-        self._preset_packages.set(context=context, diathermy_sha=diathermy_sha, domain=domain)
+        self._preset_packages.set(context=context, preset_commit=preset_commit, domain=domain)
 
     def get_hardware_id(self, raw_hex: bool = False, base58: bool = False,
                         legacy_6byte: bool = False) -> str:

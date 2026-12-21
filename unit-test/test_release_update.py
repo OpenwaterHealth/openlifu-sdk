@@ -90,9 +90,9 @@ def make_firmware(root, keys, domain="research", *, tx=("2.1.0", b"tx-rc8"),
 
 def preset_package(keys, board, domain="research", commit=COMMIT, body=b"preset"):
     if board == "console":
-        return pp.build_preset_package(body * 8, diathermy_sha=commit, context=domain,
+        return pp.build_preset_package(body * 8, preset_commit=commit, context=domain,
                                        keys=keys[board, domain])
-    return pp.build_tx_preset(body * 8, diathermy_sha=commit, context=domain,
+    return pp.build_tx_preset(body * 8, preset_commit=commit, context=domain,
                               keys=keys[board, domain])
 
 
@@ -729,7 +729,7 @@ def test_clinical_presets_of_another_build_are_written_in_each_boards_own_dfu(cl
     assert {s.action for s in plan.presets} == {"write-presets-dfu"}
     assert [(s.module, s.slot) for s in plan.presets] == [(None, None)] + [
         (m, s) for m in range(2) for s in range(RELEASED)]
-    assert all(f"holds clinical / diathermy {OLD_COMMIT[:12]} -> clinical / diathermy "
+    assert all(f"holds clinical / commit {OLD_COMMIT[:12]} -> clinical / commit "
                f"{COMMIT[:12]}" in s.detail and "which is kept" in s.detail for s in plan.presets)
 
 
@@ -1016,7 +1016,7 @@ def test_a_preset_signed_for_another_domain_is_refused_before_it_is_written(clin
     object.__setattr__(clinical.presets, "console", preset_package(keys, "console"))
     with pytest.raises(ValueError, match="not signed by the given key"):
         update.run(plan)
-    assert pp.parse_preset_header(hv.preset).diathermy_sha == OLD_COMMIT   # untouched
+    assert pp.parse_preset_header(hv.preset).preset_commit == OLD_COMMIT   # untouched
 
 
 def test_a_failed_transmitter_preset_session_is_reported_with_where_it_was_left(
