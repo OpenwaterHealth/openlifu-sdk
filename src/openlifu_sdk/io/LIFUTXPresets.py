@@ -1050,9 +1050,10 @@ def store_preset(txdevice, slot: int, machine_config: Dict, *, keys=None,
     prove it took.
 
     Uploads each module its own part, as a slot image (a PRS1 header, then the
-    blob: LIFUPresetPackage.tx_slot_image), signed with *keys* for
-    *diathermy_sha* and *context* if given, else with an unsigned header (a
-    research use: the image checks integrity, not the signature). Then reads
+    blob: LIFUPresetPackage.tx_slot_image). Given *diathermy_sha* and
+    *context*, the header carries them and is signed with *keys*, or zero-
+    signed without; given neither, it is a bare unsigned header. A standard
+    image checks integrity, not the signature, so it stores any. Then reads
     the slot back (:func:`verify_preset`), so a success means the device holds
     this preset under index *slot*. Returns the device's description of it. A
     preset whose module count differs from the transmitter's is refused

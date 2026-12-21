@@ -129,7 +129,7 @@ def console_preset_body(machine_configs: Iterable[dict]) -> bytes:
 
 
 def build_preset_package(body: bytes, *, diathermy_sha: str, context: str,
-                         keys: SigningKeys,
+                         keys: SigningKeys | None,
                          page_size: int = CONSOLE_PRESET_SIZE) -> bytes:
     """Sign *body* (the preset records) into a preset package.
 
@@ -139,7 +139,11 @@ def build_preset_package(body: bytes, *, diathermy_sha: str, context: str,
             (40 hex characters).
         context: ``"clinical"`` or ``"research"``.
         keys: Keys holding the private key for the board and domain, or a
-            :class:`LIFUCrypto.KmsSigner` (the clinical key).
+            :class:`LIFUCrypto.KmsSigner` (the clinical key). ``None`` writes
+            a zero signature and keeps the commit and context: research and
+            bare-metal firmware store it (they check integrity, not the
+            signature), the bootloader never. Its
+            :meth:`PresetHeader.domain` is ``UNKNOWN``.
         page_size: The preset page size; the package must fit it.
 
     Raises:
@@ -166,7 +170,7 @@ def build_preset_package(body: bytes, *, diathermy_sha: str, context: str,
     reserved = sha + bytes([PRESET_CONTEXTS[context]]) + bytes(28 - _SHA_LEN - 1)
     auth = struct.pack(_AUTH_STRUCT, PRESET_MAGIC, PRESET_PROTOCOL, 0, len(body),
                        0, len(body), tag, tag, bytes(16), reserved)
-    signature = LIFUCrypto.sign_auth_header(auth, keys)
+    signature = bytes(HEADER_SIGN_LEN) if keys is None else LIFUCrypto.sign_auth_header(auth, keys)
     header = auth + signature + b"\xFF" * HEADER_STATE_LEN + b"\x00" * HEADER_FP_LEN
     return header + body
 
@@ -176,16 +180,17 @@ def tx_slot_image(blob: bytes, *, keys: SigningKeys | None = None,
     """The image of one transmitter preset slot for *blob*: a PRS1 header,
     then the blob.
 
-    With *keys* (and *diathermy_sha* and *context*) the header is signed, as
-    :func:`build_tx_preset` makes it: what a released preset is, and what the
-    bootloader takes. Without, the header carries the blob's size and hash and
-    a zero signature, context and commit: a research or bare-metal image
-    stores it (it checks integrity, not the signature), the bootloader never.
+    With *diathermy_sha* and *context* the header is :func:`build_tx_preset`'s:
+    signed with *keys* (what a released preset is, and what the bootloader
+    takes), or with a zero signature if *keys* is ``None``. With neither, the
+    header carries the blob's size and hash and a zero signature, context and
+    commit. A research or bare-metal image stores either unsigned header (it
+    checks integrity, not the signature), the bootloader never.
 
     Raises:
         ValueError: The blob does not fit a slot.
     """
-    if keys is not None:
+    if keys is not None or diathermy_sha is not None or context is not None:
         return build_tx_preset(blob, diathermy_sha=diathermy_sha, context=context, keys=keys)
     if not blob:
         raise ValueError("A preset slot needs a blob")
@@ -200,9 +205,10 @@ def tx_slot_image(blob: bytes, *, keys: SigningKeys | None = None,
 
 
 def build_tx_preset(blob: bytes, *, diathermy_sha: str, context: str,
-                    keys: SigningKeys) -> bytes:
+                    keys: SigningKeys | None) -> bytes:
     """Sign one transmitter preset blob (``LIFUTXPresets.preset_blob``) into
     the image of one 4 KB preset slot: the PRS1 header, then the blob.
+    ``keys=None`` writes a zero signature (see :func:`build_preset_package`).
 
     Raises:
         ValueError: The blob does not fit a slot, or a bad SHA or context.
@@ -280,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
 
         python -m openlifu_sdk.io.LIFUPresetPackage build --board console|transmitter
             --body BODY.bin --diathermy-sha SHA --context clinical|research
-            (--keys DIR | --kms-key VERSION) --output PACKAGE.bin
+            (--keys DIR | --kms-key VERSION | --unsigned) --output PACKAGE.bin
         python -m openlifu_sdk.io.LIFUPresetPackage verify PACKAGE.bin --public-key PEM
 
     *BODY* is the console's preset records (:func:`console_preset_body`) or
@@ -300,6 +306,8 @@ def main(argv: list[str] | None = None) -> int:
     signer_group = p_build.add_mutually_exclusive_group(required=True)
     signer_group.add_argument("--keys", help="Keys directory (ecdsa_private.pem)")
     signer_group.add_argument("--kms-key", help="Cloud KMS key version (the clinical key)")
+    signer_group.add_argument("--unsigned", action="store_true",
+                              help="Zero signature: research or bare-metal firmware only")
     p_build.add_argument("--output", required=True)
     p_verify = sub.add_parser("verify", help="Check a package's body and signature")
     p_verify.add_argument("package")
@@ -310,7 +318,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "build":
             from pathlib import Path
 
-            signer = (LIFUCrypto.KmsSigner(args.kms_key) if args.kms_key
+            signer = (None if args.unsigned
+                      else LIFUCrypto.KmsSigner(args.kms_key) if args.kms_key
                       else LIFUCrypto.SigningKeys.from_directory(args.keys))
             body = Path(args.body).read_bytes()
             page = TX_PRESET_SLOT_SIZE if args.board == "transmitter" else CONSOLE_PRESET_SIZE
@@ -319,7 +328,8 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.output).write_bytes(data)
             print(f"Preset package written: {args.output} ({len(data)} bytes, "
                   f"{args.board}, context {args.context}, diathermy {args.diathermy_sha})")
-            print(f"Signer key: sha256:{LIFUCrypto.public_key_fingerprint(signer.public_key)}")
+            print("Unsigned (zero signature)" if signer is None else
+                  f"Signer key: sha256:{LIFUCrypto.public_key_fingerprint(signer.public_key)}")
             return 0
         with open(args.package, "rb") as f:
             data = f.read()
