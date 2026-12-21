@@ -330,7 +330,7 @@ class HVController(OWComponent):
 
         Returns:
             A :class:`openlifu_sdk.io.LIFUPresetPackage.PresetHeader` (body
-            size and SHA-256, diathermy commit, context; ``signed_by(key)``
+            size and SHA-256, preset commit, context; ``signed_by(key)``
             checks its signature), or None when the page holds no valid
             package.
 

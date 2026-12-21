@@ -1906,8 +1906,8 @@ class LIFUDFUManager:
                              f"holds {CONSOLE_PROFILE.preset_size}")
         if public_key is not None and not pp.verify_preset_package(data, public_key):
             raise ValueError("Preset package is not signed by the given key")
-        logger.info("Console presets: %d bytes, context %s, diathermy %s",
-                    len(pkg.body), pkg.context, pkg.diathermy_sha)
+        logger.info("Console presets: %d bytes, context %s, commit %s",
+                    len(pkg.body), pkg.context, pkg.preset_commit)
 
         with STM32USBDFU(vid=vid, pid=pid, libusb_dll=libusb_dll,
                          device_profile=CONSOLE_PROFILE) as dfu:
@@ -1943,8 +1943,8 @@ class LIFUDFUManager:
             raise ValueError(f"Preset is {len(data)} bytes; a slot holds {pp.TX_PRESET_SLOT_SIZE}")
         if public_key is not None and not pp.verify_preset_package(data, public_key):
             raise ValueError("Preset is not signed by the given key")
-        logger.info("Transmitter preset for slot %d: %d bytes, context %s, diathermy %s",
-                    slot, len(pkg.body), pkg.context, pkg.diathermy_sha)
+        logger.info("Transmitter preset for slot %d: %d bytes, context %s, commit %s",
+                    slot, len(pkg.body), pkg.context, pkg.preset_commit)
         return data
 
     def program_transmitter_preset(self, slot: int, package: str | bytes,

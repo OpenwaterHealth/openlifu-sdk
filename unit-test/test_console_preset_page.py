@@ -43,7 +43,7 @@ def _keys(tmp_path, name="k"):
 @pytest.fixture
 def signed(tmp_path):
     keys = _keys(tmp_path)
-    data = pp.build_preset_package(pp.console_preset_body(CONFIGS), diathermy_sha=SHA,
+    data = pp.build_preset_package(pp.console_preset_body(CONFIGS), preset_commit=SHA,
                                    context="research", keys=keys)
     return data, keys.public_key
 
@@ -80,7 +80,7 @@ def test_info_reports_the_stored_set(make, signed, tmp_path):
     data, key = signed
     dev = _device(make, [_reply(reserved=PRESET_INFO_OK, data=data[:320])])
     info = dev.get_preset_info()
-    assert (info.diathermy_sha, info.context) == (SHA, "research")
+    assert (info.preset_commit, info.context) == (SHA, "research")
     assert info.body_size == len(data) - 320
     assert info.signed_by(key)
     assert not info.signed_by(_keys(tmp_path, "other").public_key)
@@ -130,7 +130,7 @@ def test_write_sends_the_body_first_and_the_header_last(signed):
     assert commit["command"] == OW_POWER_PRESET_COMMIT
     assert bytes(commit["data"]) == struct.pack("<II", len(data), zlib.crc32(data))
     assert sent[-1]["command"] == OW_POWER_PRESET_INFO
-    assert info.diathermy_sha == SHA
+    assert info.preset_commit == SHA
 
 
 def test_write_rejects_a_bad_package_before_sending(signed):

@@ -82,7 +82,7 @@ DFU is requested again for the next write
 :meth:`~openlifu_sdk.io.LIFUFirmwareUpdate.LIFUTransmitterFirmwareUpdate.write_presets`
 / ``write_slave_presets``). The application and its anti-rollback floor are not
 touched. Presets carry no anti-rollback: the operator interface checks at
-Startup that they are this build's (diathermy commit, context, signer). A
+Startup that they are this build's (preset commit, context, signer). A
 refused or interrupted write leaves the page or slot empty, which the read-back
 and the application report; re-running the update writes it again. A clinical
 slot past the release's presets cannot be emptied (the bootloader only erases a
@@ -271,7 +271,7 @@ class ReleaseBundle:
                          f"{self.bootloaders.get(board) or 'unknown'}")
         if self.presets:
             p = self.presets
-            lines.append(f"  presets: {len(p.ids)} ({p.context}, diathermy {p.commit[:12]})")
+            lines.append(f"  presets: {len(p.ids)} ({p.context}, commit {p.commit[:12]})")
         return lines
 
 
@@ -376,9 +376,9 @@ def _check_package(data: bytes, board: str, domain: str, context: str, commit: s
     header = pp.parse_preset_header(data)
     if not pp.verify_preset_package(data, LIFUCrypto.trusted_public_key(board, domain)):
         raise ReleaseError(f"{name}: not signed with the {domain} {board} key")
-    if header.context != context or header.diathermy_sha != commit:
-        raise ReleaseError(f"{name}: context {header.context} / diathermy "
-                           f"{header.diathermy_sha[:12]}, the manifest says {context} / {commit[:12]}")
+    if header.context != context or header.preset_commit != commit:
+        raise ReleaseError(f"{name}: context {header.context} / commit "
+                           f"{header.preset_commit[:12]}, the manifest says {context} / {commit[:12]}")
 
 
 # ---------------------------------------------------------------------------
@@ -736,12 +736,12 @@ def _clinical_step(step: Step, presets: PresetRelease, converting: frozenset | s
                                   else presets.tx_image(step.slot, step.module))
     if converted:
         return Step(step.target, ACTION_WRITE_PRESETS_DFU,
-                    f"{want.context} / diathermy {want.diathermy_sha[:12]}, written in the "
+                    f"{want.context} / commit {want.preset_commit[:12]}, written in the "
                     "clinical bootloader's DFU before the application (the bootloader updater "
                     "erases the presets)", slot=step.slot, module=step.module)
     return Step(step.target, ACTION_WRITE_PRESETS_DFU,
-                f"{step.detail.split(' -> ')[0]} -> {want.context} / diathermy "
-                f"{want.diathermy_sha[:12]}, written in the board's clinical bootloader DFU "
+                f"{step.detail.split(' -> ')[0]} -> {want.context} / commit "
+                f"{want.preset_commit[:12]}, written in the board's clinical bootloader DFU "
                 "(entered from its application, which is kept)", slot=step.slot,
                 module=step.module)
 
@@ -772,16 +772,16 @@ def _package_step(target: str, have: Any, want: bytes, slot: int | None,
                   module: int | None) -> Step:
     want_header = pp.parse_preset_header(want)
     if _same_package(have, want_header):
-        return Step(target, "none", f"holds the release's package ({want_header.diathermy_sha[:12]})",
+        return Step(target, "none", f"holds the release's package ({want_header.preset_commit[:12]})",
                     slot=slot, module=module)
     if have is None:
         why = "empty"
     elif isinstance(have, Exception):
         why = f"unreadable ({have})"
     else:
-        why = f"holds {have.context} / diathermy {have.diathermy_sha[:12]}"
-    return Step(target, "write-presets", f"{why} -> {want_header.context} / diathermy "
-                f"{want_header.diathermy_sha[:12]}", slot=slot, module=module)
+        why = f"holds {have.context} / commit {have.preset_commit[:12]}"
+    return Step(target, "write-presets", f"{why} -> {want_header.context} / commit "
+                f"{want_header.preset_commit[:12]}", slot=slot, module=module)
 
 
 def _same_package(have: Any, want: pp.PresetHeader) -> bool:

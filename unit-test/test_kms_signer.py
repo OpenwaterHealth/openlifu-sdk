@@ -97,9 +97,9 @@ def test_preset_packages_sign_with_kms(board):
     signer = LIFUCrypto.KmsSigner(KEY, client=kms)
     body = b"OWPR" + bytes(300)
     if board == "transmitter":
-        data = pp.build_tx_preset(body, diathermy_sha="cd" * 20, context="clinical", keys=signer)
+        data = pp.build_tx_preset(body, preset_commit="cd" * 20, context="clinical", keys=signer)
     else:
-        data = pp.build_preset_package(body, diathermy_sha="cd" * 20, context="clinical", keys=signer)
+        data = pp.build_preset_package(body, preset_commit="cd" * 20, context="clinical", keys=signer)
     assert pp.verify_preset_package(data, kms.priv.public_key())
     assert pp.parse_preset_package(data).context == "clinical"
 
@@ -145,7 +145,7 @@ def test_preset_cli_builds_and_verifies(tmp_path, monkeypatch):
     body = tmp_path / "blob.bin"
     body.write_bytes(b"OWPR" + bytes(500))
     out = tmp_path / "presets.bin"
-    assert pp.main(["build", "--board", "transmitter", "--body", str(body), "--diathermy-sha", "ab" * 20,
+    assert pp.main(["build", "--board", "transmitter", "--body", str(body), "--preset-commit", "ab" * 20,
                     "--context", "clinical", "--kms-key", KEY, "--output", str(out)]) == 0
     pem = tmp_path / "pub.pem"
     pem.write_bytes(kms.priv.public_key().public_bytes(
@@ -153,5 +153,5 @@ def test_preset_cli_builds_and_verifies(tmp_path, monkeypatch):
     assert pp.main(["verify", str(out), "--public-key", str(pem)]) == 0
     big = tmp_path / "big.bin"
     big.write_bytes(b"\x01" * 4000)
-    assert pp.main(["build", "--board", "transmitter", "--body", str(big), "--diathermy-sha", "ab" * 20,
+    assert pp.main(["build", "--board", "transmitter", "--body", str(big), "--preset-commit", "ab" * 20,
                     "--context", "clinical", "--kms-key", KEY, "--output", str(out)]) == 2
