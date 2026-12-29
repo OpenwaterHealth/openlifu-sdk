@@ -331,7 +331,7 @@ HW_ID_DATA_LENGTH = 12      # hardware ID is 12 bytes
 # a rail that does not. Past it, LIFUHVSettleError is raised and:
 #   start_sonication - Start is refused, HV turned off (SR-007);
 #   load_preset      - the preset is unloaded, HV turned off;
-#   set_solution     - (RUO) HV is left on (#123).
+#   set_solution     - (RUO) status is STATUS_ERROR, HV turned off.
 # 10 s is a design decision (#121).
 SETTLE_TIME_HV_ON = 10
 SETTLE_TIME_HV_OFF = 15
