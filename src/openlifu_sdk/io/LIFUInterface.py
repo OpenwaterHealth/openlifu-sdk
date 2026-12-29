@@ -976,7 +976,8 @@ class LIFUInterface(DeviceInterface):
                 had tripped (see LIFUHVController.set_voltage); status is
                 STATUS_ERROR and HV is off.
             LIFUHVSettleError: If *wait_for_settle* is requested and the HV
-                rail does not settle in time.
+                rail does not settle in time; HV is turned off and status is
+                STATUS_ERROR.
         """
         if not _allow_unsafe_solution:
             self.check_solution(solution)
@@ -1021,6 +1022,14 @@ class LIFUInterface(DeviceInterface):
                 self.hvcontroller.turn_hv_on()
             if self.hvcontroller.get_hv_status() and wait_for_settle:
                 logger.debug("Wait for Settle")
-                self.hvcontroller.wait_for_settle(timeout=SETTLE_TIME_HV_ON)
+                try:
+                    self.hvcontroller.wait_for_settle(timeout=SETTLE_TIME_HV_ON)
+                except Exception:  # reason: a failed settle must not leave HV on or status READY; re-raised
+                    try:
+                        self.hvcontroller.turn_hv_off()
+                    except LIFUError as exc:
+                        logger.warning("set_solution: HV could not be turned off: %s", exc)
+                    self.set_status(LIFUInterfaceStatus.STATUS_ERROR)
+                    raise
         logger.info("%s loaded successfully.", solution_name)
         return True
